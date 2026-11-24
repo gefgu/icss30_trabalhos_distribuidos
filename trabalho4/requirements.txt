@@ -1,0 +1,5 @@
+pika==1.4.4
+fastapi
+uvicorn[standard]
+httpx
+strawberry-graphql[fastapi]

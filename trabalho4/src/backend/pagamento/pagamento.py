@@ -1,5 +1,4 @@
 import httpx
-import ast
 import json
 import pika
 import uvicorn
@@ -11,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from helpers.helper import (
+    _parse_mensagem,
     EXCHANGE_ECOMMERCE_NAME,
     init_ecommerce_exchange,
 )
@@ -24,25 +24,6 @@ class WebhookPagamento(BaseModel):
 
     pedido_id: int = Field(gt=0, strict=True)
     status: Literal["APROVADO", "RECUSADO"]
-
-
-def _parse_mensagem(body):
-    if isinstance(body, (bytes, bytearray)):
-        conteudo = body.decode("utf-8")
-    else:
-        conteudo = str(body)
-
-    conteudo = conteudo.strip()
-    if not conteudo or conteudo in {"None", "null"}:
-        return {}
-
-    try:
-        return json.loads(conteudo)
-    except json.JSONDecodeError:
-        try:
-            return ast.literal_eval(conteudo)
-        except (ValueError, SyntaxError):
-            return {"id": conteudo}
 
 
 def receber_mensagem(ch, method, properties, body):

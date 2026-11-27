@@ -62,6 +62,16 @@ def remover_interesse(email, categoria):
             # Cancelar "*" = sair de todas as categorias.
             con.execute("DELETE FROM interesses WHERE email = ?", (email,))
         else:
+            # Converte uma inscrição antiga em "*" nas categorias que restam.
+            todas = con.execute(
+                "DELETE FROM interesses WHERE email = ? AND categoria = '*'",
+                (email,),
+            )
+            if todas.rowcount:
+                con.executemany(
+                    "INSERT OR IGNORE INTO interesses (email, categoria) VALUES (?, ?)",
+                    [(email, outra) for outra in CATEGORIAS if outra != categoria],
+                )
             con.execute(
                 "DELETE FROM interesses WHERE email = ? AND categoria = ?",
                 (email, categoria),

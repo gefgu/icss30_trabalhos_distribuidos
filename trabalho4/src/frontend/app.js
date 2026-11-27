@@ -118,10 +118,12 @@ async function carregarProdutos() {
       mostrarAvisoCatalogo("Não há produtos disponíveis em estoque.");
     }
   } catch (erro) {
-    produtos = [];
     mostrarAvisoCatalogo(`Não foi possível consultar os produtos: ${erro.message}`);
+    return false;
   }
   renderizarProdutos();
+  renderizarCarrinho();
+  return true;
 }
 
 function mostrarAvisoCatalogo(texto) {
@@ -181,14 +183,17 @@ function renderizarCarrinho() {
       const produto = produtos.find((p) => p.id === id);
       return `
         <li class="item">
-          <span>${quantidade}× ${escapar(produto.nome)}</span>
+          <span>${quantidade}× ${escapar(produto?.nome ?? `Produto #${id}`)}</span>
           <button data-remover="${id}">remover</button>
         </li>`;
     })
     .join("");
 
   $("carrinho-vazio").hidden = itens.length > 0;
-  $("botao-finalizar").disabled = itens.length === 0;
+  $("botao-finalizar").disabled = itens.length === 0 || itens.some(([id, quantidade]) => {
+    const produto = produtos.find((p) => p.id === id);
+    return !produto || produto.estoque < quantidade;
+  });
 }
 
 $("itens-carrinho").addEventListener("click", (evento) => {
@@ -298,9 +303,10 @@ function atualizarPedido(idPedido, atualizacao) {
 
 function pedidoTerminou(pedido) {
   return (
-    pedido.envio === "enviado" ||
     pedido.estoque === "indisponível" ||
-    pedido.pagamento === "recusado"
+    (pedido.estoque === "ok" &&
+      (pedido.pagamento === "recusado" ||
+        (pedido.pagamento === "aprovado" && pedido.envio === "enviado")))
   );
 }
 
@@ -407,16 +413,30 @@ async function carregarHistoricoPedidos() {
 }
 
 // Abre o Mock de Pagamento numa nova aba.
-$("lista-pedidos").addEventListener("click", (evento) => {
+$("lista-pedidos").addEventListener("click", async (evento) => {
   const botaoRefazer = evento.target.closest("[data-refazer-pedido]");
   if (botaoRefazer) {
     const pedido = pedidos.get(Number(botaoRefazer.dataset.refazerPedido));
     if (!pedido || pedido.itensRestaurados) return;
 
-    pedido.itens.forEach((item) => {
-      carrinho.set(item.id, (carrinho.get(item.id) || 0) + item.quantidade);
-    });
     pedido.itensRestaurados = true;
+    if (!await carregarProdutos()) {
+      pedido.itensRestaurados = false;
+      return;
+    }
+    const estoqueSuficiente = pedido.itens.every((item) => {
+      const produto = produtos.find((p) => p.id === item.id);
+      return produto && produto.estoque >= item.quantidade + (carrinho.get(item.id) || 0);
+    });
+    if (!estoqueSuficiente) {
+      pedido.itensRestaurados = false;
+      mostrarMensagem($("msg-carrinho"), "Estoque insuficiente para refazer este pedido.", "erro");
+      return;
+    }
+
+    for (const item of pedido.itens) {
+      carrinho.set(item.id, (carrinho.get(item.id) || 0) + item.quantidade);
+    }
     renderizarCarrinho();
     renderizarProdutos();
     renderizarPedidos();

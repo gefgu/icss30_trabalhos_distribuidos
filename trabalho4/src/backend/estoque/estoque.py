@@ -25,7 +25,6 @@
 # Ao receber um evento pedido.excluido, o microsserviço Estoque deverá devolver ao
 # estoque os produtos que haviam sido reservados para o pedido.
 
-import ast
 import json
 import threading
 from pathlib import Path
@@ -36,6 +35,8 @@ from strawberry.fastapi import GraphQLRouter
 import pika
 
 from helpers.helper import (
+    _parse_mensagem,
+    _obter_id_pedido,
     EXCHANGE_ECOMMERCE_NAME,
     init_ecommerce_exchange,
 )
@@ -85,43 +86,6 @@ def _salvar_reservas():
 
 produtos = _carregar_produtos()
 reservas = _carregar_reservas()
-
-
-def _parse_mensagem(body):
-    if isinstance(body, (bytes, bytearray)):
-        conteudo = body.decode("utf-8")
-    else:
-        conteudo = str(body)
-
-    conteudo = conteudo.strip()
-    if not conteudo or conteudo in {"None", "null"}:
-        return {}
-
-    try:
-        return json.loads(conteudo)
-    except json.JSONDecodeError:
-        try:
-            return ast.literal_eval(conteudo)
-        except (ValueError, SyntaxError):
-            return {"id": conteudo}
-
-
-def _obter_id_pedido(dados):
-    if isinstance(dados, dict):
-        pedido_id = dados.get("id")
-    else:
-        pedido_id = dados
-
-    if isinstance(pedido_id, str):
-        pedido_id = pedido_id.strip()
-        if pedido_id.isdigit():
-            return int(pedido_id)
-        try:
-            return int(ast.literal_eval(pedido_id))
-        except (ValueError, SyntaxError):
-            return pedido_id
-
-    return pedido_id
 
 
 def processar_pedido(pedido):
@@ -281,7 +245,7 @@ class Query:
 
 schema = strawberry.Schema(query=Query)
 
-app = FastAPI(title="MS Estoque")
+app = FastAPI(title="MS Estoque", openapi_url=None)
 # Um único endpoint: POST /graphql (e a tela de testes GraphiQL no navegador).
 app.include_router(GraphQLRouter(schema), prefix="/graphql")
 

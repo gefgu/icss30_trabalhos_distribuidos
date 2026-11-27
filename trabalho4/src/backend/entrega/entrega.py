@@ -8,37 +8,18 @@
 # e preparação da entrega. Após o processamento, deverá publicar um novo evento
 # utilizando a routing key pedido.enviado, informando que o pedido foi enviado.
 
-import ast
 import json
 from pathlib import Path
 
 import pika
 
 from helpers.helper import (
+    _parse_mensagem,
     EXCHANGE_ECOMMERCE_NAME,
     init_ecommerce_exchange,
 )
 
 FILE_FOLDER_PATH = Path(__file__).resolve().parents[0]
-
-
-def _parse_mensagem(body, properties=None):
-    if isinstance(body, (bytes, bytearray)):
-        conteudo = body.decode("utf-8")
-    else:
-        conteudo = str(body)
-
-    conteudo = conteudo.strip()
-    if not conteudo or conteudo in {"None", "null"}:
-        return {}
-
-    try:
-        return json.loads(conteudo)
-    except json.JSONDecodeError:
-        try:
-            return ast.literal_eval(conteudo)
-        except (ValueError, SyntaxError):
-            return {"id": conteudo}
 
 
 def _obter_id_pedido(dados):
@@ -77,7 +58,7 @@ def processar_entrega(pedido):
 
 
 def receber_mensagem(ch, method, properties, body):
-    pedido = _parse_mensagem(body, properties)
+    pedido = _parse_mensagem(body)
     if pedido is False:
         ch.basic_ack(delivery_tag=method.delivery_tag)
         return

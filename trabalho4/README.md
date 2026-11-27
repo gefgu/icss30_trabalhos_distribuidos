@@ -52,6 +52,8 @@ O esquema completo e uma tela para testar tudo (GraphiQL) ficam em <http://127.0
 3. No menu do MS Promoções (opção 1), uma promoção é gerada e publicada como `promocao.gerada`, com a lista de e-mails inscritos na categoria (ou em `*`).
 4. O Gateway consome o evento e entrega a promoção **só** às Subscriptions desses e-mails.
 
+O cancelamento de uma categoria vale também para quem se inscreveu em `*`, preservando as demais categorias. Cancelar `*` remove todos os interesses daquele e-mail.
+
 ## Instalação
 
 Na pasta `trabalho4`:
@@ -93,6 +95,6 @@ Abra <http://127.0.0.1:8080>.
 
 ## Observações
 
-- O frontend precisa rodar em `http://127.0.0.1:8080` ou `http://localhost:8080`: o Gateway só aceita WebSocket dessas origens (`allowed_origins` em `main.py`).
+- O Gateway aceita WebSocket do frontend local na porta 8080 e do GraphiQL local na porta 8000, tanto com `127.0.0.1` quanto com `localhost`.
 - As mensagens RabbitMQ não têm assinatura digital.
 - O Mock mantém os pagamentos em memória.

@@ -29,6 +29,7 @@ import strawberry
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from strawberry.fastapi import GraphQLRouter
+from strawberry.subscriptions import GRAPHQL_TRANSPORT_WS_PROTOCOL
 
 from backend.main.consumer import iniciar_consumo
 from backend.main.db import (
@@ -234,7 +235,7 @@ class Mutation:
 
 
 # =============================================================
-# Subscription: tempo real (substitui o SSE do Trabalho 2)
+# Subscription: tempo real
 # =============================================================
 @strawberry.type
 class Subscription:
@@ -304,7 +305,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan, title="API Gateway (GraphQL)")
+app = FastAPI(lifespan=lifespan, title="API Gateway (GraphQL)", openapi_url=None)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -313,9 +314,18 @@ app.add_middleware(
 )
 # O único endpoint: /graphql (HTTP para Query/Mutation, WebSocket para Subscription).
 # allowed_origins: o Strawberry recusa WebSocket de outra origem por segurança;
-# o frontend roda na porta 8080, então liberamos essa origem.
-FRONTEND_ORIGINS = ["http://127.0.0.1:8080", "http://localhost:8080"]
+# liberamos as origens locais do frontend e do GraphiQL.
+ORIGENS_GRAPHQL = [
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+]
 app.include_router(
-    GraphQLRouter(schema, allowed_origins=FRONTEND_ORIGINS),
+    GraphQLRouter(
+        schema,
+        allowed_origins=ORIGENS_GRAPHQL,
+        subscription_protocols=[GRAPHQL_TRANSPORT_WS_PROTOCOL],
+    ),
     prefix="/graphql",
 )
